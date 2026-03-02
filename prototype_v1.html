@@ -1,0 +1,1811 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeployFlow - 统一CICD平台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        },
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        danger: '#ef4444',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+        .status-pulse {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .5; }
+        }
+        .pipeline-line {
+            background: linear-gradient(90deg, #e2e8f0 0%, #cbd5e1 50%, #e2e8f0 100%);
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .code-editor {
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            line-height: 1.6;
+        }
+        .recording-pulse {
+            animation: recording 1.5s ease-in-out infinite;
+        }
+        @keyframes recording {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+        }
+        .nav-item {
+            cursor: pointer;
+            user-select: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+
+    <!-- 顶部导航 -->
+    <header class="h-16 bg-white border-b border-slate-200 fixed top-0 left-0 right-0 z-50 glass-effect">
+        <div class="h-full px-6 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <button onclick="toggleSidebar()" class="p-2 hover:bg-slate-100 rounded-lg transition-colors">
+                    <i data-lucide="menu" class="w-5 h-5 text-slate-600"></i>
+                </button>
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 bg-gradient-to-br from-primary-600 to-primary-700 rounded-lg flex items-center justify-center text-white font-bold text-lg">D</div>
+                    <span class="font-bold text-xl text-slate-800">DeployFlow</span>
+                    <span class="px-2 py-0.5 bg-primary-100 text-primary-700 text-xs font-medium rounded-full">v2.0</span>
+                </div>
+            </div>
+            
+            <div class="flex-1 max-w-2xl mx-8">
+                <div class="relative">
+                    <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400"></i>
+                    <input type="text" placeholder="搜索项目、主机、流水线... (Ctrl+K)" 
+                           class="w-full pl-10 pr-4 py-2 bg-slate-100 border-0 rounded-lg text-sm focus:ring-2 focus:ring-primary-500 focus:bg-white transition-all">
+                </div>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <button class="relative p-2 hover:bg-slate-100 rounded-lg">
+                    <i data-lucide="bell" class="w-5 h-5 text-slate-600"></i>
+                    <span class="absolute top-1 right-1 w-2 h-2 bg-danger rounded-full status-pulse"></span>
+                </button>
+                <div class="flex items-center gap-3 pl-4 border-l border-slate-200">
+                    <div class="text-right">
+                        <div class="text-sm font-medium text-slate-700">Admin</div>
+                        <div class="text-xs text-slate-500">运维管理员</div>
+                    </div>
+                    <div class="w-9 h-9 bg-gradient-to-br from-primary-500 to-primary-700 rounded-full flex items-center justify-center text-white font-medium">A</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="flex pt-16 h-screen">
+        <!-- 左侧菜单 -->
+        <aside id="sidebar" class="w-64 bg-white border-r border-slate-200 flex flex-col transition-all duration-300">
+            <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+                <div onclick="switchTab('overview')" class="nav-item active flex items-center gap-3 px-3 py-2.5 bg-primary-50 text-primary-700 rounded-lg font-medium">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                    项目总览
+                </div>
+                <div onclick="switchTab('pipeline')" class="nav-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 rounded-lg font-medium transition-colors">
+                    <i data-lucide="git-branch" class="w-5 h-5"></i>
+                    流水线编排
+                </div>
+                <div onclick="switchTab('hosts')" class="nav-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 rounded-lg font-medium transition-colors">
+                    <i data-lucide="server" class="w-5 h-5"></i>
+                    主机管理
+                    <span class="ml-auto px-2 py-0.5 bg-slate-100 text-slate-600 text-xs rounded-full">8</span>
+                </div>
+                <div onclick="switchTab('env')" class="nav-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 rounded-lg font-medium transition-colors">
+                    <i data-lucide="shield" class="w-5 h-5"></i>
+                    环境变量
+                </div>
+                <div onclick="switchTab('approval')" class="nav-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 rounded-lg font-medium transition-colors">
+                    <i data-lucide="check-circle" class="w-5 h-5"></i>
+                    审批中心
+                    <span class="ml-auto px-2 py-0.5 bg-red-100 text-red-600 text-xs rounded-full">3</span>
+                </div>
+                <div onclick="switchTab('nginx')" class="nav-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 rounded-lg font-medium transition-colors">
+                    <i data-lucide="network" class="w-5 h-5"></i>
+                    Nginx配置
+                </div>
+                <div onclick="switchTab('testing')" class="nav-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 rounded-lg font-medium transition-colors">
+                    <i data-lucide="test-tube" class="w-5 h-5"></i>
+                    测试中心
+                    <span class="ml-auto px-2 py-0.5 bg-primary-100 text-primary-600 text-xs rounded-full">New</span>
+                </div>
+            </nav>
+            
+            <div class="p-4 border-t border-slate-200">
+                <div class="bg-slate-50 rounded-lg p-3">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="w-2 h-2 bg-success rounded-full status-pulse"></span>
+                        <span class="text-xs font-medium text-slate-600">系统状态正常</span>
+                    </div>
+                    <div class="text-xs text-slate-500">Agent在线: 8/8</div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="flex-1 overflow-y-auto bg-slate-50 p-6" id="main-content">
+            
+            <!-- 项目总览页 -->
+            <div id="page-overview" class="page-content fade-in">
+                <div class="grid grid-cols-4 gap-6 mb-6">
+                    <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-sm font-medium text-slate-500">项目总数</span>
+                            <span class="p-2 bg-blue-50 text-blue-600 rounded-lg">
+                                <i data-lucide="folder" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                        <div class="text-2xl font-bold text-slate-800">12</div>
+                        <div class="text-xs text-slate-500 mt-1">本周新增 2 个</div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-sm font-medium text-slate-500">运行中</span>
+                            <span class="p-2 bg-green-50 text-green-600 rounded-lg">
+                                <i data-lucide="play-circle" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                        <div class="text-2xl font-bold text-slate-800">10</div>
+                        <div class="text-xs text-green-600 mt-1">健康度 95%</div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-sm font-medium text-slate-500">待审批</span>
+                            <span class="p-2 bg-yellow-50 text-yellow-600 rounded-lg">
+                                <i data-lucide="clock" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                        <div class="text-2xl font-bold text-slate-800">3</div>
+                        <div class="text-xs text-slate-500 mt-1">2个生产发布</div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-sm font-medium text-slate-500">失败告警</span>
+                            <span class="p-2 bg-red-50 text-red-600 rounded-lg">
+                                <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                        <div class="text-2xl font-bold text-slate-800">1</div>
+                        <div class="text-xs text-red-600 mt-1">gateway-api异常</div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
+                    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                        <div class="flex items-center gap-4">
+                            <h2 class="text-lg font-semibold text-slate-800">项目列表</h2>
+                            <div class="flex gap-2">
+                                <button class="px-3 py-1.5 text-sm font-medium text-primary-700 bg-primary-50 rounded-lg">全部</button>
+                                <button class="px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 rounded-lg">Java</button>
+                                <button class="px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 rounded-lg">Go</button>
+                                <button class="px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50 rounded-lg">前端</button>
+                            </div>
+                        </div>
+                        <button onclick="showModal('new-project')" class="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-medium rounded-lg flex items-center gap-2 transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            新建项目
+                        </button>
+                    </div>
+                    
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-50 text-slate-600 font-medium">
+                                <tr>
+                                    <th class="px-6 py-3">项目信息</th>
+                                    <th class="px-6 py-3">技术栈</th>
+                                    <th class="px-6 py-3">部署状态</th>
+                                    <th class="px-6 py-3">运行主机</th>
+                                    <th class="px-6 py-3">当前版本</th>
+                                    <th class="px-6 py-3">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200">
+                                <tr class="hover:bg-slate-50 transition-colors">
+                                    <td class="px-6 py-4">
+                                        <div class="flex items-center gap-3">
+                                            <div class="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center">
+                                                <span class="text-orange-600 font-bold text-sm">Ja</span>
+                                            </div>
+                                            <div>
+                                                <div class="font-medium text-slate-900">order-service</div>
+                                                <div class="text-xs text-slate-500">订单核心服务</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex gap-2">
+                                            <span class="px-2 py-1 bg-orange-50 text-orange-700 text-xs rounded border border-orange-200">Java</span>
+                                            <span class="px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded border border-blue-200">SpringBoot</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex items-center gap-2">
+                                            <span class="w-2 h-2 bg-green-500 rounded-full status-pulse"></span>
+                                            <span class="text-sm text-slate-700">运行中</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex -space-x-2">
+                                            <div class="w-7 h-7 bg-slate-200 rounded-full border-2 border-white flex items-center justify-center text-xs font-medium text-slate-600" title="prod-01">P1</div>
+                                            <div class="w-7 h-7 bg-slate-200 rounded-full border-2 border-white flex items-center justify-center text-xs font-medium text-slate-600" title="prod-02">P2</div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <span class="text-sm font-mono text-slate-700">v2.3.1</span>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex gap-2">
+                                            <button class="p-1.5 hover:bg-slate-100 rounded text-slate-600" title="查看日志">
+                                                <i data-lucide="file-text" class="w-4 h-4"></i>
+                                            </button>
+                                            <button onclick="showDeployModal('order-service')" class="px-3 py-1 bg-primary-50 text-primary-600 text-xs font-medium rounded hover:bg-primary-100">部署</button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                
+                                <tr class="hover:bg-slate-50 transition-colors">
+                                    <td class="px-6 py-4">
+                                        <div class="flex items-center gap-3">
+                                            <div class="w-10 h-10 bg-cyan-100 rounded-lg flex items-center justify-center">
+                                                <span class="text-cyan-600 font-bold text-sm">Go</span>
+                                            </div>
+                                            <div>
+                                                <div class="font-medium text-slate-900">gateway-api</div>
+                                                <div class="text-xs text-slate-500">API网关服务</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex gap-2">
+                                            <span class="px-2 py-1 bg-cyan-50 text-cyan-700 text-xs rounded border border-cyan-200">Go</span>
+                                            <span class="px-2 py-1 bg-slate-100 text-slate-700 text-xs rounded border border-slate-200">Gin</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex items-center gap-2">
+                                            <span class="w-2 h-2 bg-red-500 rounded-full"></span>
+                                            <span class="text-sm text-slate-700">异常</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex -space-x-2">
+                                            <div class="w-7 h-7 bg-red-100 rounded-full border-2 border-white flex items-center justify-center text-xs font-medium text-red-600" title="prod-03">P3</div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <span class="text-sm font-mono text-slate-700">v1.0.8</span>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <button class="px-3 py-1 bg-red-50 text-red-600 text-xs font-medium rounded hover:bg-red-100">查看错误</button>
+                                    </td>
+                                </tr>
+
+                                <tr class="hover:bg-slate-50 transition-colors">
+                                    <td class="px-6 py-4">
+                                        <div class="flex items-center gap-3">
+                                            <div class="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                                                <span class="text-green-600 font-bold text-sm">Vue</span>
+                                            </div>
+                                            <div>
+                                                <div class="font-medium text-slate-900">admin-dashboard</div>
+                                                <div class="text-xs text-slate-500">管理后台前端</div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex gap-2">
+                                            <span class="px-2 py-1 bg-green-50 text-green-700 text-xs rounded border border-green-200">Vue3</span>
+                                            <span class="px-2 py-1 bg-purple-50 text-purple-700 text-xs rounded border border-purple-200">Nginx</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex items-center gap-2">
+                                            <span class="w-2 h-2 bg-yellow-500 rounded-full status-pulse"></span>
+                                            <span class="text-sm text-slate-700">待审批</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex -space-x-2">
+                                            <div class="w-7 h-7 bg-slate-200 rounded-full border-2 border-white flex items-center justify-center text-xs font-medium text-slate-600" title="web-01">W1</div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <span class="text-sm font-mono text-slate-700">v1.2.0</span>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <button onclick="switchTab('approval')" class="px-3 py-1 bg-yellow-50 text-yellow-600 text-xs font-medium rounded hover:bg-yellow-100">去审批</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 流水线编排页 -->
+            <div id="page-pipeline" class="page-content hidden fade-in">
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 mb-6">
+                    <div class="flex items-center justify-between mb-6">
+                        <div>
+                            <h3 class="text-lg font-semibold text-slate-800">流水线编排视图：order-service</h3>
+                            <p class="text-sm text-slate-500">可视化编辑部署流程，支持拖拽调整步骤顺序</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 rounded-lg flex items-center gap-2">
+                                <i data-lucide="history" class="w-4 h-4"></i>
+                                历史版本
+                            </button>
+                            <button class="px-3 py-1.5 text-sm text-primary-600 bg-primary-50 rounded-lg flex items-center gap-2">
+                                <i data-lucide="play" class="w-4 h-4"></i>
+                                运行
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="relative mb-8">
+                        <div class="flex items-center justify-between relative z-10">
+                            <div class="flex flex-col items-center gap-2 cursor-pointer hover:scale-105 transition-transform">
+                                <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center border-2 border-green-500">
+                                    <i data-lucide="git-pull-request" class="w-6 h-6 text-green-600"></i>
+                                </div>
+                                <span class="text-xs font-medium text-slate-700">拉取代码</span>
+                                <span class="text-xs text-slate-500">45s</span>
+                            </div>
+                            
+                            <div class="flex-1 h-1 pipeline-line mx-4 relative">
+                                <div class="absolute inset-0 bg-green-500"></div>
+                            </div>
+                            
+                            <div class="flex flex-col items-center gap-2 cursor-pointer hover:scale-105 transition-transform">
+                                <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center border-2 border-green-500">
+                                    <i data-lucide="package" class="w-6 h-6 text-green-600"></i>
+                                </div>
+                                <span class="text-xs font-medium text-slate-700">构建镜像</span>
+                                <span class="text-xs text-slate-500">3m 12s</span>
+                            </div>
+                            
+                            <div class="flex-1 h-1 pipeline-line mx-4 relative">
+                                <div class="absolute inset-0 bg-green-500"></div>
+                            </div>
+                            
+                            <div class="flex flex-col items-center gap-2 cursor-pointer hover:scale-105 transition-transform">
+                                <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center border-2 border-green-500">
+                                    <i data-lucide="shield-check" class="w-6 h-6 text-green-600"></i>
+                                </div>
+                                <span class="text-xs font-medium text-slate-700">安全扫描</span>
+                                <span class="text-xs text-slate-500">1m 30s</span>
+                            </div>
+                            
+                            <div class="flex-1 h-1 pipeline-line mx-4 relative">
+                                <div class="absolute inset-0 bg-yellow-500 animate-pulse"></div>
+                            </div>
+                            
+                            <div class="flex flex-col items-center gap-2 cursor-pointer hover:scale-105 transition-transform">
+                                <div class="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center border-2 border-yellow-500 status-pulse">
+                                    <i data-lucide="test-tube" class="w-6 h-6 text-yellow-600"></i>
+                                </div>
+                                <span class="text-xs font-medium text-slate-700">黑盒测试</span>
+                                <span class="text-xs text-yellow-600">运行中...</span>
+                            </div>
+                            
+                            <div class="flex-1 h-1 pipeline-line mx-4"></div>
+                            
+                            <div class="flex flex-col items-center gap-2 cursor-pointer hover:scale-105 transition-transform">
+                                <div class="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center border-2 border-slate-300">
+                                    <i data-lucide="rocket" class="w-6 h-6 text-slate-400"></i>
+                                </div>
+                                <span class="text-xs font-medium text-slate-500">部署上线</span>
+                                <span class="text-xs text-slate-400">等待</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                            <div class="flex items-center gap-2 mb-3">
+                                <span class="w-2 h-2 bg-yellow-500 rounded-full status-pulse"></span>
+                                <span class="text-sm font-medium text-slate-700">当前步骤：接口黑盒测试</span>
+                            </div>
+                            <div class="text-xs text-slate-600 font-mono bg-slate-800 text-slate-200 p-3 rounded h-32 overflow-y-auto" id="pipeline-log">
+                                > Running test suite: order-api-tests<br>
+                                > POST /api/orders .......................... PASS (45ms)<br>
+                                > GET /api/orders/{id} ...................... PASS (32ms)<br>
+                                > PUT /api/orders/{id}/status .............. RUNNING<br>
+                                > 进度: 12/15 测试用例通过
+                            </div>
+                        </div>
+                        
+                        <div class="p-4 bg-white rounded-lg border border-slate-200">
+                            <h4 class="text-sm font-medium text-slate-700 mb-3">步骤配置</h4>
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between text-sm">
+                                    <span class="text-slate-600">测试用例来源</span>
+                                    <span class="text-slate-800">测试中心 / order-api-tests</span>
+                                </div>
+                                <div class="flex items-center justify-between text-sm">
+                                    <span class="text-slate-600">失败策略</span>
+                                    <select class="text-sm border border-slate-300 rounded px-2 py-1 bg-white">
+                                        <option>继续执行</option>
+                                        <option>停止流水线</option>
+                                    </select>
+                                </div>
+                                <div class="flex items-center justify-between text-sm">
+                                    <span class="text-slate-600">超时时间</span>
+                                    <span class="text-slate-800">5分钟</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+                    <h3 class="text-lg font-semibold text-slate-800 mb-4">流水线列表</h3>
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-600 font-medium">
+                            <tr>
+                                <th class="px-4 py-3">流水线名称</th>
+                                <th class="px-4 py-3">关联项目</th>
+                                <th class="px-4 py-3">触发方式</th>
+                                <th class="px-4 py-3">最近执行</th>
+                                <th class="px-4 py-3">状态</th>
+                                <th class="px-4 py-3">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200">
+                            <tr class="hover:bg-slate-50">
+                                <td class="px-4 py-3 font-medium">order-service-prod</td>
+                                <td class="px-4 py-3">order-service</td>
+                                <td class="px-4 py-3"><span class="px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded">Webhook</span></td>
+                                <td class="px-4 py-3 text-slate-500">2分钟前</td>
+                                <td class="px-4 py-3"><span class="flex items-center gap-1 text-xs text-yellow-600"><span class="w-1.5 h-1.5 bg-yellow-500 rounded-full status-pulse"></span>运行中</span></td>
+                                <td class="px-4 py-3">
+                                    <button class="text-primary-600 hover:text-primary-700 text-sm">查看</button>
+                                </td>
+                            </tr>
+                            <tr class="hover:bg-slate-50">
+                                <td class="px-4 py-3 font-medium">gateway-api-ci</td>
+                                <td class="px-4 py-3">gateway-api</td>
+                                <td class="px-4 py-3"><span class="px-2 py-1 bg-purple-50 text-purple-700 text-xs rounded">定时触发</span></td>
+                                <td class="px-4 py-3 text-slate-500">1小时前</td>
+                                <td class="px-4 py-3"><span class="flex items-center gap-1 text-xs text-red-600"><span class="w-1.5 h-1.5 bg-red-500 rounded-full"></span>失败</span></td>
+                                <td class="px-4 py-3">
+                                    <button class="text-primary-600 hover:text-primary-700 text-sm">查看</button>
+                                </td>
+                            </tr>
+                            <tr class="hover:bg-slate-50">
+                                <td class="px-4 py-3 font-medium">frontend-deploy</td>
+                                <td class="px-4 py-3">admin-dashboard</td>
+                                <td class="px-4 py-3"><span class="px-2 py-1 bg-green-50 text-green-700 text-xs rounded">手动触发</span></td>
+                                <td class="px-4 py-3 text-slate-500">3小时前</td>
+                                <td class="px-4 py-3"><span class="flex items-center gap-1 text-xs text-green-600"><span class="w-1.5 h-1.5 bg-green-500 rounded-full"></span>成功</span></td>
+                                <td class="px-4 py-3">
+                                    <button class="text-primary-600 hover:text-primary-700 text-sm">查看</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 主机管理页 -->
+            <div id="page-hosts" class="page-content hidden fade-in">
+                <div class="mb-6 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-lg font-semibold text-slate-800">主机管理</h2>
+                        <p class="text-sm text-slate-500">管理部署目标服务器，支持Linux和Windows混合环境</p>
+                    </div>
+                    <button class="px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg flex items-center gap-2">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        添加主机
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-6">
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 hover:shadow-md transition-shadow">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                                    <i data-lucide="server" class="w-6 h-6 text-blue-600"></i>
+                                </div>
+                                <div>
+                                    <div class="font-medium text-slate-900 text-lg">prod-01</div>
+                                    <div class="text-xs text-slate-500 flex items-center gap-1">
+                                        <i data-lucide="map-pin" class="w-3 h-3"></i>
+                                        192.168.1.101
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="px-2 py-1 bg-green-50 text-green-700 text-xs rounded-full flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 bg-green-500 rounded-full status-pulse"></span>
+                                在线
+                            </span>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4 mb-4 text-sm">
+                            <div class="bg-slate-50 rounded-lg p-3">
+                                <div class="text-slate-500 text-xs mb-1">操作系统</div>
+                                <div class="font-medium text-slate-700">Ubuntu 22.04 LTS</div>
+                            </div>
+                            <div class="bg-slate-50 rounded-lg p-3">
+                                <div class="text-slate-500 text-xs mb-1">Docker版本</div>
+                                <div class="font-medium text-slate-700">24.0.7</div>
+                            </div>
+                            <div class="bg-slate-50 rounded-lg p-3">
+                                <div class="text-slate-500 text-xs mb-1">运行容器</div>
+                                <div class="font-medium text-slate-700">4个</div>
+                            </div>
+                            <div class="bg-slate-50 rounded-lg p-3">
+                                <div class="text-slate-500 text-xs mb-1">Agent版本</div>
+                                <div class="font-medium text-slate-700">v2.1.0</div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 mb-4">
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="text-slate-500">CPU使用</span>
+                                <span class="text-slate-700 font-medium">45%</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="w-[45%] h-full bg-blue-500 rounded-full"></div>
+                            </div>
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="text-slate-500">内存使用</span>
+                                <span class="text-slate-700 font-medium">6.2GB / 16GB</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="w-[62%] h-full bg-purple-500 rounded-full"></div>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2 pt-4 border-t border-slate-200">
+                            <span class="px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded">env:prod</span>
+                            <span class="px-2 py-1 bg-purple-50 text-purple-700 text-xs rounded">group:backend</span>
+                            <span class="px-2 py-1 bg-orange-50 text-orange-700 text-xs rounded">arch:amd64</span>
+                        </div>
+                        
+                        <div class="mt-4 flex gap-2">
+                            <button class="flex-1 px-3 py-2 border border-slate-300 text-slate-700 text-sm rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1">
+                                <i data-lucide="terminal" class="w-4 h-4"></i>
+                                终端
+                            </button>
+                            <button class="flex-1 px-3 py-2 border border-slate-300 text-slate-700 text-sm rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1">
+                                <i data-lucide="file-text" class="w-4 h-4"></i>
+                                日志
+                            </button>
+                            <button class="flex-1 px-3 py-2 border border-slate-300 text-slate-700 text-sm rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1">
+                                <i data-lucide="settings" class="w-4 h-4"></i>
+                                配置
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 hover:shadow-md transition-shadow">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                                    <i data-lucide="server" class="w-6 h-6 text-blue-600"></i>
+                                </div>
+                                <div>
+                                    <div class="font-medium text-slate-900 text-lg">prod-02</div>
+                                    <div class="text-xs text-slate-500 flex items-center gap-1">
+                                        <i data-lucide="map-pin" class="w-3 h-3"></i>
+                                        192.168.1.102
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="px-2 py-1 bg-green-50 text-green-700 text-xs rounded-full flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 bg-green-500 rounded-full status-pulse"></span>
+                                在线
+                            </span>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4 mb-4 text-sm">
+                            <div class="bg-slate-50 rounded-lg p-3">
+                                <div class="text-slate-500 text-xs mb-1">操作系统</div>
+                                <div class="font-medium text-slate-700">CentOS 7.9</div>
+                            </div>
+                            <div class="bg-slate-50 rounded-lg p-3">
+                                <div class="text-slate-500 text-xs mb-1">Docker版本</div>
+                                <div class="font-medium text-slate-700">24.0.5</div>
+                            </div>
+                            <div class="bg-slate-50 rounded-lg p-3">
+                                <div class="text-slate-500 text-xs mb-1">运行容器</div>
+                                <div class="font-medium text-slate-700">3个</div>
+                            </div>
+                            <div class="bg-slate-50 rounded-lg p-3">
+                                <div class="text-slate-500 text-xs mb-1">Agent版本</div>
+                                <div class="font-medium text-slate-700">v2.1.0</div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 mb-4">
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="text-slate-500">CPU使用</span>
+                                <span class="text-slate-700 font-medium">32%</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="w-[32%] h-full bg-green-500 rounded-full"></div>
+                            </div>
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="text-slate-500">内存使用</span>
+                                <span class="text-slate-700 font-medium">4.8GB / 16GB</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="w-[48%] h-full bg-green-500 rounded-full"></div>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2 pt-4 border-t border-slate-200">
+                            <span class="px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded">env:prod</span>
+                            <span class="px-2 py-1 bg-purple-50 text-purple-700 text-xs rounded">group:backend</span>
+                            <span class="px-2 py-1 bg-orange-50 text-orange-700 text-xs rounded">arch:amd64</span>
+                        </div>
+                        
+                        <div class="mt-4 flex gap-2">
+                            <button class="flex-1 px-3 py-2 border border-slate-300 text-slate-700 text-sm rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1">
+                                <i data-lucide="terminal" class="w-4 h-4"></i>
+                                终端
+                            </button>
+                            <button class="flex-1 px-3 py-2 border border-slate-300 text-slate-700 text-sm rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1">
+                                <i data-lucide="file-text" class="w-4 h-4"></i>
+                                日志
+                            </button>
+                            <button class="flex-1 px-3 py-2 border border-slate-300 text-slate-700 text-sm rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1">
+                                <i data-lucide="settings" class="w-4 h-4"></i>
+                                配置
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 hover:shadow-md transition-shadow">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                                    <i data-lucide="monitor" class="w-6 h-6 text-green-600"></i>
+                                </div>
+                                <div>
+                                    <div class="font-medium text-slate-900 text-lg">web-01</div>
+                                    <div class="text-xs text-slate-500 flex items-center gap-1">
+                                        <i data-lucide="map-pin" class="w-3 h-3"></i>
+                                        192.168.1.201
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="px-2 py-1 bg-green-50 text-green-700 text-xs rounded-full flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 bg-green-500 rounded-full status-pulse"></span>
+                                在线
+                            </span>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4 mb-4 text-sm">
+                            <div class="bg-slate-50 rounded-lg p-3">
+                                <div class="text-slate-500 text-xs mb-1">操作系统</div>
+                                <div class="font-medium text-slate-700">Windows Server 2019</div>
+                            </div>
+                            <div class="bg-slate-50 rounded-lg p-3">
+                                <div class="text-slate-500 text-xs mb-1">Docker版本</div>
+                                <div class="font-medium text-slate-700 text-red-600">未安装</div>
+                            </div>
+                            <div class="bg-slate-50 rounded-lg p-3">
+                                <div class="text-slate-500 text-xs mb-1">运行服务</div>
+                                <div class="font-medium text-slate-700">Nginx + 2站点</div>
+                            </div>
+                            <div class="bg-slate-50 rounded-lg p-3">
+                                <div class="text-slate-500 text-xs mb-1">Agent版本</div>
+                                <div class="font-medium text-slate-700">v2.1.0</div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 mb-4">
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="text-slate-500">CPU使用</span>
+                                <span class="text-slate-700 font-medium">28%</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="w-[28%] h-full bg-green-500 rounded-full"></div>
+                            </div>
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="text-slate-500">内存使用</span>
+                                <span class="text-slate-700 font-medium">8.8GB / 32GB</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="w-[28%] h-full bg-green-500 rounded-full"></div>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2 pt-4 border-t border-slate-200">
+                            <span class="px-2 py-1 bg-green-50 text-green-700 text-xs rounded">env:prod</span>
+                            <span class="px-2 py-1 bg-orange-50 text-orange-700 text-xs rounded">group:frontend</span>
+                            <span class="px-2 py-1 bg-red-50 text-red-700 text-xs rounded">os:windows</span>
+                        </div>
+                        
+                        <div class="mt-4 flex gap-2">
+                            <button class="flex-1 px-3 py-2 border border-slate-300 text-slate-700 text-sm rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1">
+                                <i data-lucide="terminal" class="w-4 h-4"></i>
+                                终端
+                            </button>
+                            <button class="flex-1 px-3 py-2 border border-slate-300 text-slate-700 text-sm rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1">
+                                <i data-lucide="file-text" class="w-4 h-4"></i>
+                                日志
+                            </button>
+                            <button class="flex-1 px-3 py-2 border border-slate-300 text-slate-700 text-sm rounded-lg hover:bg-slate-50 flex items-center justify-center gap-1">
+                                <i data-lucide="settings" class="w-4 h-4"></i>
+                                配置
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl border border-slate-200 border-dashed shadow-sm p-6 flex flex-col items-center justify-center text-slate-400 hover:border-primary-300 hover:text-primary-600 cursor-pointer transition-colors">
+                        <i data-lucide="plus-circle" class="w-12 h-12 mb-2"></i>
+                        <span class="text-sm font-medium">添加新主机</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 环境变量页 -->
+            <div id="page-env" class="page-content hidden fade-in">
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
+                    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                        <div>
+                            <h2 class="text-lg font-semibold text-slate-800">环境变量管理</h2>
+                            <p class="text-sm text-slate-500 mt-1">加密存储敏感信息，部署时自动注入</p>
+                        </div>
+                        <button onclick="showModal('new-env')" class="px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg flex items-center gap-2">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            新增变量
+                        </button>
+                    </div>
+                    
+                    <div class="p-6">
+                        <div class="mb-4 flex gap-4">
+                            <select class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                <option>全部环境</option>
+                                <option>测试环境 (test)</option>
+                                <option>生产环境 (prod)</option>
+                            </select>
+                            <select class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                <option>全部项目</option>
+                                <option>order-service</option>
+                                <option>gateway-api</option>
+                                <option>admin-dashboard</option>
+                            </select>
+                            <div class="flex-1 relative">
+                                <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
+                                <input type="text" placeholder="搜索变量名..." class="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-lg text-sm">
+                            </div>
+                        </div>
+
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-50 text-slate-600 font-medium">
+                                <tr>
+                                    <th class="px-4 py-3">变量名</th>
+                                    <th class="px-4 py-3">作用范围</th>
+                                    <th class="px-4 py-3">加密状态</th>
+                                    <th class="px-4 py-3">更新时间</th>
+                                    <th class="px-4 py-3">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200">
+                                <tr class="hover:bg-slate-50">
+                                    <td class="px-4 py-3">
+                                        <div class="flex items-center gap-2">
+                                            <i data-lucide="key" class="w-4 h-4 text-slate-400"></i>
+                                            <span class="font-mono text-slate-700">DB_PASSWORD</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="px-2 py-1 bg-purple-50 text-purple-700 text-xs rounded">order-service</span>
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-600 text-xs rounded">生产环境</span>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="flex items-center gap-1 text-xs text-green-600">
+                                            <i data-lucide="lock" class="w-3 h-3"></i>
+                                            AES-256加密
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3 text-slate-500">2024-01-10 09:30</td>
+                                    <td class="px-4 py-3">
+                                        <div class="flex gap-2">
+                                            <button class="text-primary-600 hover:text-primary-700 text-sm">编辑</button>
+                                            <button class="text-slate-400 hover:text-slate-600 text-sm">
+                                                <i data-lucide="eye" class="w-4 h-4"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-slate-50">
+                                    <td class="px-4 py-3">
+                                        <div class="flex items-center gap-2">
+                                            <i data-lucide="key" class="w-4 h-4 text-slate-400"></i>
+                                            <span class="font-mono text-slate-700">REDIS_HOST</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-600 text-xs rounded">全局</span>
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-600 text-xs rounded">全部环境</span>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="text-xs text-slate-500">明文</span>
+                                    </td>
+                                    <td class="px-4 py-3 text-slate-500">2024-01-08 14:20</td>
+                                    <td class="px-4 py-3">
+                                        <div class="flex gap-2">
+                                            <button class="text-primary-600 hover:text-primary-700 text-sm">编辑</button>
+                                            <button class="text-slate-400 hover:text-slate-600 text-sm">
+                                                <i data-lucide="eye" class="w-4 h-4"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-slate-50">
+                                    <td class="px-4 py-3">
+                                        <div class="flex items-center gap-2">
+                                            <i data-lucide="key" class="w-4 h-4 text-slate-400"></i>
+                                            <span class="font-mono text-slate-700">JWT_SECRET</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="px-2 py-1 bg-cyan-50 text-cyan-700 text-xs rounded">gateway-api</span>
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-600 text-xs rounded">全部环境</span>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="flex items-center gap-1 text-xs text-green-600">
+                                            <i data-lucide="lock" class="w-3 h-3"></i>
+                                            AES-256加密
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3 text-slate-500">2024-01-05 11:00</td>
+                                    <td class="px-4 py-3">
+                                        <div class="flex gap-2">
+                                            <button class="text-primary-600 hover:text-primary-700 text-sm">编辑</button>
+                                            <button class="text-slate-400 hover:text-slate-600 text-sm">
+                                                <i data-lucide="eye" class="w-4 h-4"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr class="hover:bg-slate-50">
+                                    <td class="px-4 py-3">
+                                        <div class="flex items-center gap-2">
+                                            <i data-lucide="key" class="w-4 h-4 text-slate-400"></i>
+                                            <span class="font-mono text-slate-700">API_KEY_QINIU</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="px-2 py-1 bg-green-50 text-green-700 text-xs rounded">file-service</span>
+                                        <span class="px-2 py-1 bg-slate-100 text-slate-600 text-xs rounded">生产环境</span>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <span class="flex items-center gap-1 text-xs text-green-600">
+                                            <i data-lucide="lock" class="w-3 h-3"></i>
+                                            AES-256加密
+                                        </span>
+                                    </td>
+                                    <td class="px-4 py-3 text-slate-500">2024-01-03 16:45</td>
+                                    <td class="px-4 py-3">
+                                        <div class="flex gap-2">
+                                            <button class="text-primary-600 hover:text-primary-700 text-sm">编辑</button>
+                                            <button class="text-slate-400 hover:text-slate-600 text-sm">
+                                                <i data-lucide="eye" class="w-4 h-4"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 审批中心页 -->
+            <div id="page-approval" class="page-content hidden fade-in">
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm mb-6">
+                    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                        <div>
+                            <h2 class="text-lg font-semibold text-slate-800">发布审批</h2>
+                            <p class="text-sm text-slate-500 mt-1">生产环境部署需要人工审批确认</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">审批历史</button>
+                            <button class="px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">审批设置</button>
+                        </div>
+                    </div>
+                    
+                    <div class="divide-y divide-slate-200">
+                        <div class="p-6 hover:bg-slate-50">
+                            <div class="flex items-start justify-between">
+                                <div class="flex items-start gap-4">
+                                    <div class="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                        <i data-lucide="clock" class="w-6 h-6 text-yellow-600"></i>
+                                    </div>
+                                    <div class="flex-1">
+                                        <div class="flex items-center gap-2 mb-1">
+                                            <span class="font-medium text-slate-900">admin-dashboard v1.2.0 生产发布</span>
+                                            <span class="px-2 py-0.5 bg-yellow-50 text-yellow-700 text-xs rounded">待审批</span>
+                                        </div>
+                                        <div class="text-sm text-slate-500 mb-3">
+                                            申请人：张三 | 申请时间：2024-01-15 14:30 | 影响范围：web-01 (Windows Server)
+                                        </div>
+                                        <div class="flex gap-2 mb-3">
+                                            <span class="px-2 py-0.5 bg-green-50 text-green-700 text-xs rounded flex items-center gap-1">
+                                                <i data-lucide="check-circle" class="w-3 h-3"></i>
+                                                构建成功
+                                            </span>
+                                            <span class="px-2 py-0.5 bg-blue-50 text-blue-700 text-xs rounded flex items-center gap-1">
+                                                <i data-lucide="check-circle" class="w-3 h-3"></i>
+                                                测试通过 (15/15)
+                                            </span>
+                                            <span class="px-2 py-0.5 bg-purple-50 text-purple-700 text-xs rounded flex items-center gap-1">
+                                                <i data-lucide="shield" class="w-3 h-3"></i>
+                                                安全扫描通过
+                                            </span>
+                                        </div>
+                                        <div class="bg-slate-50 rounded-lg p-3 text-sm text-slate-600">
+                                            <div class="font-medium mb-1">变更说明：</div>
+                                            <div>1. 修复订单查询接口性能问题</div>
+                                            <div>2. 新增导出功能</div>
+                                            <div>3. 优化前端打包体积</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex flex-col gap-2">
+                                    <button onclick="approveDeploy()" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm font-medium">批准发布</button>
+                                    <button onclick="rejectDeploy()" class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 text-sm">拒绝</button>
+                                    <button class="px-4 py-2 text-slate-500 hover:text-slate-700 text-sm">查看详情</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-6 hover:bg-slate-50">
+                            <div class="flex items-start justify-between">
+                                <div class="flex items-start gap-4">
+                                    <div class="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                        <i data-lucide="clock" class="w-6 h-6 text-yellow-600"></i>
+                                    </div>
+                                    <div class="flex-1">
+                                        <div class="flex items-center gap-2 mb-1">
+                                            <span class="font-medium text-slate-900">payment-service v3.0.1 生产发布</span>
+                                            <span class="px-2 py-0.5 bg-yellow-50 text-yellow-700 text-xs rounded">待审批</span>
+                                        </div>
+                                        <div class="text-sm text-slate-500 mb-3">
+                                            申请人：李四 | 申请时间：2024-01-15 13:15 | 影响范围：prod-01, prod-02 (2台Linux)
+                                        </div>
+                                        <div class="flex gap-2 mb-3">
+                                            <span class="px-2 py-0.5 bg-green-50 text-green-700 text-xs rounded flex items-center gap-1">
+                                                <i data-lucide="check-circle" class="w-3 h-3"></i>
+                                                构建成功
+                                            </span>
+                                            <span class="px-2 py-0.5 bg-blue-50 text-blue-700 text-xs rounded flex items-center gap-1">
+                                                <i data-lucide="check-circle" class="w-3 h-3"></i>
+                                                测试通过 (42/42)
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex flex-col gap-2">
+                                    <button class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm font-medium">批准发布</button>
+                                    <button class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 text-sm">拒绝</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-6 hover:bg-slate-50 bg-slate-50/50">
+                            <div class="flex items-start justify-between opacity-60">
+                                <div class="flex items-start gap-4">
+                                    <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                        <i data-lucide="check-circle" class="w-6 h-6 text-green-600"></i>
+                                    </div>
+                                    <div class="flex-1">
+                                        <div class="flex items-center gap-2 mb-1">
+                                            <span class="font-medium text-slate-900">user-service v2.1.0 生产发布</span>
+                                            <span class="px-2 py-0.5 bg-green-50 text-green-700 text-xs rounded">已批准</span>
+                                        </div>
+                                        <div class="text-sm text-slate-500 mb-3">
+                                            申请人：王五 | 审批人：Admin | 审批时间：2024-01-15 10:00
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex flex-col gap-2">
+                                    <button class="px-4 py-2 text-slate-500 hover:text-slate-700 text-sm">查看结果</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nginx配置页 -->
+            <div id="page-nginx" class="page-content hidden fade-in">
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm mb-6">
+                    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                        <div>
+                            <h2 class="text-lg font-semibold text-slate-800">Nginx配置管理</h2>
+                            <p class="text-sm text-slate-500 mt-1">统一管理分布式入口或独立站点配置</p>
+                        </div>
+                        <button class="px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg flex items-center gap-2">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            新增配置
+                        </button>
+                    </div>
+                    
+                    <div class="divide-y divide-slate-200">
+                        <div class="p-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                                        <i data-lucide="globe" class="w-5 h-5 text-blue-600"></i>
+                                    </div>
+                                    <div>
+                                        <div class="font-medium text-slate-900 text-lg">api.company.com</div>
+                                        <div class="text-sm text-slate-500">分布式入口 | 作用主机: prod-01, prod-02</div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-1 bg-green-50 text-green-700 text-xs rounded flex items-center gap-1">
+                                        <span class="w-1.5 h-1.5 bg-green-500 rounded-full status-pulse"></span>
+                                        已生效
+                                    </span>
+                                    <button class="p-2 hover:bg-slate-100 rounded-lg text-slate-600">
+                                        <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-slate-900 rounded-lg overflow-hidden">
+                                <div class="flex items-center justify-between px-4 py-2 bg-slate-800 border-b border-slate-700">
+                                    <span class="text-xs text-slate-400">nginx.conf</span>
+                                    <div class="flex gap-2">
+                                        <button class="text-xs text-slate-400 hover:text-white flex items-center gap-1">
+                                            <i data-lucide="copy" class="w-3 h-3"></i>
+                                            复制
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="p-4 font-mono text-sm text-slate-300 overflow-x-auto code-editor">
+                                    <div class="text-slate-500"># 自动生成的负载均衡配置</div>
+                                    <div class="text-purple-400">upstream <span class="text-blue-400">order-service</span> {</div>
+                                    <div class="pl-4 text-slate-300">server 192.168.1.101:8080 weight=5;</div>
+                                    <div class="pl-4 text-slate-300">server 192.168.1.102:8080 weight=5;</div>
+                                    <div class="pl-4 text-slate-500">keepalive 32;</div>
+                                    <div class="text-purple-400">}</div>
+                                    <div class="mt-2 text-purple-400">server {</div>
+                                    <div class="pl-4 text-slate-300">listen 80;</div>
+                                    <div class="pl-4 text-slate-300">server_name api.company.com;</div>
+                                    <div class="pl-4 text-slate-300">access_log /var/log/nginx/api.access.log;</div>
+                                    <div class="pl-4 text-purple-400">location <span class="text-yellow-300">/api/orders</span> {</div>
+                                    <div class="pl-8 text-slate-300">proxy_pass http://order-service;</div>
+                                    <div class="pl-8 text-slate-300">proxy_set_header Host $host;</div>
+                                    <div class="pl-8 text-slate-300">proxy_set_header X-Real-IP $remote_addr;</div>
+                                    <div class="pl-4 text-purple-400">}</div>
+                                    <div class="text-purple-400">}</div>
+                                </div>
+                            </div>
+                            
+                            <div class="mt-4 flex gap-2">
+                                <button class="px-3 py-1.5 border border-slate-300 text-slate-700 text-sm rounded-lg hover:bg-slate-50 flex items-center gap-1">
+                                    <i data-lucide="edit" class="w-4 h-4"></i>
+                                    编辑
+                                </button>
+                                <button class="px-3 py-1.5 border border-slate-300 text-slate-700 text-sm rounded-lg hover:bg-slate-50 flex items-center gap-1">
+                                    <i data-lucide="git-compare" class="w-4 h-4"></i>
+                                    预览Diff
+                                </button>
+                                <button class="px-3 py-1.5 bg-primary-600 text-white text-sm rounded-lg hover:bg-primary-700 flex items-center gap-1">
+                                    <i data-lucide="send" class="w-4 h-4"></i>
+                                    推送更新
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="p-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                                        <i data-lucide="layout" class="w-5 h-5 text-green-600"></i>
+                                    </div>
+                                    <div>
+                                        <div class="font-medium text-slate-900 text-lg">admin.company.com</div>
+                                        <div class="text-sm text-slate-500">独立站点 | 作用主机: web-01 (Windows)</div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-1 bg-yellow-50 text-yellow-700 text-xs rounded flex items-center gap-1">
+                                        <i data-lucide="alert-circle" class="w-3 h-3"></i>
+                                        待推送
+                                    </span>
+                                    <button class="p-2 hover:bg-slate-100 rounded-lg text-slate-600">
+                                        <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-sm text-yellow-800 flex items-center gap-2">
+                                <i data-lucide="info" class="w-4 h-4"></i>
+                                配置已修改，等待推送到目标主机 web-01
+                            </div>
+                        </div>
+
+                        <div class="p-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+                                        <i data-lucide="shopping-cart" class="w-5 h-5 text-purple-600"></i>
+                                    </div>
+                                    <div>
+                                        <div class="font-medium text-slate-900 text-lg">mall.company.com</div>
+                                        <div class="text-sm text-slate-500">电商前台 | 作用主机: web-01 (独立Nginx)</div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2 py-1 bg-green-50 text-green-700 text-xs rounded flex items-center gap-1">
+                                        <span class="w-1.5 h-1.5 bg-green-500 rounded-full status-pulse"></span>
+                                        已生效
+                                    </span>
+                                    <button class="p-2 hover:bg-slate-100 rounded-lg text-slate-600">
+                                        <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 测试中心页 -->
+            <div id="page-testing" class="page-content hidden fade-in">
+                <div class="grid grid-cols-3 gap-6 mb-6">
+                    <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-sm font-medium text-slate-500">测试用例总数</span>
+                            <span class="p-2 bg-blue-50 text-blue-600 rounded-lg">
+                                <i data-lucide="test-tube" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                        <div class="text-2xl font-bold text-slate-800">156</div>
+                        <div class="text-xs text-slate-500 mt-1">本周新增 12 个</div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-sm font-medium text-slate-500">Playwright录制</span>
+                            <span class="p-2 bg-purple-50 text-purple-600 rounded-lg">
+                                <i data-lucide="video" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                        <div class="text-2xl font-bold text-slate-800">8</div>
+                        <div class="text-xs text-slate-500 mt-1">3个正在录制中</div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-sm font-medium text-slate-500">最近通过率</span>
+                            <span class="p-2 bg-green-50 text-green-600 rounded-lg">
+                                <i data-lucide="percent" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                        <div class="text-2xl font-bold text-slate-800">94.2%</div>
+                        <div class="text-xs text-green-600 mt-1">较上周 +2.1%</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-6 mb-6">
+                    <!-- 测试用例管理 -->
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
+                        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                            <div>
+                                <h3 class="text-lg font-semibold text-slate-800">测试用例管理</h3>
+                                <p class="text-sm text-slate-500">API接口测试与断言管理</p>
+                            </div>
+                            <button onclick="showModal('new-test-case')" class="px-3 py-1.5 bg-primary-600 text-white text-sm rounded-lg flex items-center gap-1">
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                                新建用例
+                            </button>
+                        </div>
+                        
+                        <div class="p-4">
+                            <div class="space-y-3">
+                                <div class="p-4 border border-slate-200 rounded-lg hover:border-primary-300 hover:shadow-sm transition-all cursor-pointer group">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-medium text-slate-800">创建订单接口测试</span>
+                                            <span class="px-2 py-0.5 bg-blue-50 text-blue-700 text-xs rounded">order-service</span>
+                                        </div>
+                                        <span class="px-2 py-0.5 bg-green-50 text-green-700 text-xs rounded flex items-center gap-1">
+                                            <i data-lucide="check-circle" class="w-3 h-3"></i>
+                                            通过
+                                        </span>
+                                    </div>
+                                    <div class="text-sm text-slate-500 mb-2">POST /api/orders - 验证订单创建流程</div>
+                                    <div class="flex items-center gap-4 text-xs text-slate-400">
+                                        <span class="flex items-center gap-1">
+                                            <i data-lucide="clock" class="w-3 h-3"></i>
+                                            45ms
+                                        </span>
+                                        <span class="flex items-center gap-1">
+                                            <i data-lucide="git-branch" class="w-3 h-3"></i>
+                                            上次运行: 2小时前
+                                        </span>
+                                        <span class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <button class="text-primary-600 hover:underline">编辑</button>
+                                            <button class="text-primary-600 hover:underline">运行</button>
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="p-4 border border-slate-200 rounded-lg hover:border-primary-300 hover:shadow-sm transition-all cursor-pointer group">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-medium text-slate-800">用户登录流程</span>
+                                            <span class="px-2 py-0.5 bg-cyan-50 text-cyan-700 text-xs rounded">gateway-api</span>
+                                        </div>
+                                        <span class="px-2 py-0.5 bg-red-50 text-red-700 text-xs rounded flex items-center gap-1">
+                                            <i data-lucide="x-circle" class="w-3 h-3"></i>
+                                            失败
+                                        </span>
+                                    </div>
+                                    <div class="text-sm text-slate-500 mb-2">POST /api/auth/login - JWT Token验证</div>
+                                    <div class="flex items-center gap-4 text-xs text-slate-400">
+                                        <span class="flex items-center gap-1">
+                                            <i data-lucide="clock" class="w-3 h-3"></i>
+                                            120ms
+                                        </span>
+                                        <span class="flex items-center gap-1">
+                                            <i data-lucide="git-branch" class="w-3 h-3"></i>
+                                            上次运行: 5分钟前
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="p-4 border border-slate-200 rounded-lg hover:border-primary-300 hover:shadow-sm transition-all cursor-pointer group">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-medium text-slate-800">支付回调通知</span>
+                                            <span class="px-2 py-0.5 bg-purple-50 text-purple-700 text-xs rounded">payment-service</span>
+                                        </div>
+                                        <span class="px-2 py-0.5 bg-green-50 text-green-700 text-xs rounded flex items-center gap-1">
+                                            <i data-lucide="check-circle" class="w-3 h-3"></i>
+                                            通过
+                                        </span>
+                                    </div>
+                                    <div class="text-sm text-slate-500 mb-2">POST /api/payment/callback - 异步通知处理</div>
+                                    <div class="flex items-center gap-4 text-xs text-slate-400">
+                                        <span class="flex items-center gap-1">
+                                            <i data-lucide="clock" class="w-3 h-3"></i>
+                                            89ms
+                                        </span>
+                                        <span class="flex items-center gap-1">
+                                            <i data-lucide="git-branch" class="w-3 h-3"></i>
+                                            上次运行: 1天前
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="p-4 border border-slate-200 rounded-lg hover:border-primary-300 hover:shadow-sm transition-all cursor-pointer group">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-medium text-slate-800">库存扣减并发测试</span>
+                                            <span class="px-2 py-0.5 bg-orange-50 text-orange-700 text-xs rounded">inventory-service</span>
+                                        </div>
+                                        <span class="px-2 py-0.5 bg-green-50 text-green-700 text-xs rounded flex items-center gap-1">
+                                            <i data-lucide="check-circle" class="w-3 h-3"></i>
+                                            通过
+                                        </span>
+                                    </div>
+                                    <div class="text-sm text-slate-500 mb-2">POST /api/inventory/deduct - 高并发场景测试</div>
+                                    <div class="flex items-center gap-4 text-xs text-slate-400">
+                                        <span class="flex items-center gap-1">
+                                            <i data-lucide="clock" class="w-3 h-3"></i>
+                                            2.3s
+                                        </span>
+                                        <span class="flex items-center gap-1">
+                                            <i data-lucide="users" class="w-3 h-3"></i>
+                                            并发: 100
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Playwright录制中心 -->
+                    <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
+                        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                            <div>
+                                <h3 class="text-lg font-semibold text-slate-800">Playwright 录制中心</h3>
+                                <p class="text-sm text-slate-500">可视化录制UI自动化测试脚本</p>
+                            </div>
+                            <button onclick="startRecording()" id="record-btn" class="px-3 py-1.5 bg-red-600 text-white text-sm rounded-lg flex items-center gap-1 hover:bg-red-700 transition-colors">
+                                <i data-lucide="circle" class="w-4 h-4 fill-current"></i>
+                                开始录制
+                            </button>
+                        </div>
+                        
+                        <div class="p-4">
+                            <div class="bg-slate-900 rounded-lg p-4 mb-4 font-mono text-sm text-slate-300 code-editor h-48 overflow-y-auto" id="recording-output">
+                                <div class="text-slate-500">// 等待开始录制...</div>
+                                <div class="text-slate-500">// 点击"开始录制"按钮启动浏览器</div>
+                                <div class="text-slate-500">// 系统将自动记录你的操作并生成代码</div>
+                            </div>
+
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-8 h-8 bg-purple-100 rounded flex items-center justify-center">
+                                            <i data-lucide="video" class="w-4 h-4 text-purple-600"></i>
+                                        </div>
+                                        <div>
+                                            <div class="text-sm font-medium text-slate-800">登录流程录制</div>
+                                            <div class="text-xs text-slate-500">录制于 2024-01-15 14:30 | 12 步操作</div>
+                                        </div>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <button class="p-1.5 hover:bg-slate-200 rounded text-slate-600">
+                                            <i data-lucide="play" class="w-4 h-4"></i>
+                                        </button>
+                                        <button class="p-1.5 hover:bg-slate-200 rounded text-slate-600">
+                                            <i data-lucide="download" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-8 h-8 bg-purple-100 rounded flex items-center justify-center">
+                                            <i data-lucide="video" class="w-4 h-4 text-purple-600"></i>
+                                        </div>
+                                        <div>
+                                            <div class="text-sm font-medium text-slate-800">订单创建流程</div>
+                                            <div class="text-xs text-slate-500">录制于 2024-01-15 11:20 | 8 步操作</div>
+                                        </div>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <button class="p-1.5 hover:bg-slate-200 rounded text-slate-600">
+                                            <i data-lucide="play" class="w-4 h-4"></i>
+                                        </button>
+                                        <button class="p-1.5 hover:bg-slate-200 rounded text-slate-600">
+                                            <i data-lucide="download" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-8 h-8 bg-purple-100 rounded flex items-center justify-center">
+                                            <i data-lucide="video" class="w-4 h-4 text-purple-600"></i>
+                                        </div>
+                                        <div>
+                                            <div class="text-sm font-medium text-slate-800">支付流程完整测试</div>
+                                            <div class="text-xs text-slate-500">录制于 2024-01-14 16:45 | 15 步操作</div>
+                                        </div>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        <button class="p-1.5 hover:bg-slate-200 rounded text-slate-600">
+                                            <i data-lucide="play" class="w-4 h-4"></i>
+                                        </button>
+                                        <button class="p-1.5 hover:bg-slate-200 rounded text-slate-600">
+                                            <i data-lucide="download" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                                <div class="flex items-start gap-2">
+                                    <i data-lucide="info" class="w-4 h-4 text-blue-600 mt-0.5"></i>
+                                    <div class="text-sm text-blue-800">
+                                        <div class="font-medium mb-1">使用提示</div>
+                                        <div class="text-blue-700 text-xs space-y-1">
+                                            <div>• 录制前请确保目标环境可访问</div>
+                                            <div>• 支持录制点击、输入、滚动等操作</div>
+                                            <div>• 生成的代码可直接集成到流水线</div>
+                                            <div>• 支持生成 JavaScript/Python/Java 代码</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 测试套件管理 -->
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
+                    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-lg font-semibold text-slate-800">测试套件</h3>
+                            <p class="text-sm text-slate-500">组合多个测试用例，支持流水线集成</p>
+                        </div>
+                        <button class="px-3 py-1.5 border border-slate-300 text-slate-700 text-sm rounded-lg hover:bg-slate-50 flex items-center gap-1">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            新建套件
+                        </button>
+                    </div>
+                    
+                    <div class="p-6">
+                        <div class="grid grid-cols-3 gap-4">
+                            <div class="p-4 border border-slate-200 rounded-lg hover:border-primary-300 hover:shadow-sm transition-all">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="font-medium text-slate-800">订单全流程测试</span>
+                                    <span class="px-2 py-0.5 bg-green-50 text-green-700 text-xs rounded">已通过</span>
+                                </div>
+                                <div class="text-sm text-slate-500 mb-3">包含 8 个测试用例</div>
+                                <div class="flex items-center justify-between text-xs text-slate-400">
+                                    <span>上次运行: 2小时前</span>
+                                    <button class="text-primary-600 hover:underline">查看详情</button>
+                                </div>
+                            </div>
+
+                            <div class="p-4 border border-slate-200 rounded-lg hover:border-primary-300 hover:shadow-sm transition-all">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="font-medium text-slate-800">支付安全测试</span>
+                                    <span class="px-2 py-0.5 bg-yellow-50 text-yellow-700 text-xs rounded">运行中</span>
+                                </div>
+                                <div class="text-sm text-slate-500 mb-3">包含 12 个测试用例</div>
+                                <div class="flex items-center justify-between text-xs text-slate-400">
+                                    <span>进度: 8/12</span>
+                                    <button class="text-primary-600 hover:underline">查看详情</button>
+                                </div>
+                            </div>
+
+                            <div class="p-4 border border-slate-200 rounded-lg hover:border-primary-300 hover:shadow-sm transition-all">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="font-medium text-slate-800">回归测试套件</span>
+                                    <span class="px-2 py-0.5 bg-slate-100 text-slate-600 text-xs rounded">未运行</span>
+                                </div>
+                                <div class="text-sm text-slate-500 mb-3">包含 45 个测试用例</div>
+                                <div class="flex items-center justify-between text-xs text-slate-400">
+                                    <span>创建于 2024-01-10</span>
+                                    <button class="text-primary-600 hover:underline">查看详情</button>
+                                </div>
+                            </div>
+
+                            <div class="p-4 border border-slate-200 rounded-lg hover:border-primary-300 hover:shadow-sm transition-all">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="font-medium text-slate-800">UI自动化套件</span>
+                                    <span class="px-2 py-0.5 bg-green-50 text-green-700 text-xs rounded">已通过</span>
+                                </div>
+                                <div class="text-sm text-slate-500 mb-3">包含 6 个Playwright录制</div>
+                                <div class="flex items-center justify-between text-xs text-slate-400">
+                                    <span>上次运行: 1天前</span>
+                                    <button class="text-primary-600 hover:underline">查看详情</button>
+                                </div>
+                            </div>
+
+                            <div class="p-4 border border-slate-200 rounded-lg hover:border-primary-300 hover:shadow-sm transition-all">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="font-medium text-slate-800">性能压测套件</span>
+                                    <span class="px-2 py-0.5 bg-red-50 text-red-700 text-xs rounded">失败</span>
+                                </div>
+                                <div class="text-sm text-slate-500 mb-3">包含 3 个压测场景</div>
+                                <div class="flex items-center justify-between text-xs text-slate-400">
+                                    <span>QPS未达标</span>
+                                    <button class="text-primary-600 hover:underline">查看详情</button>
+                                </div>
+                            </div>
+
+                            <div class="p-4 border border-slate-200 border-dashed rounded-lg hover:border-primary-300 hover:text-primary-600 cursor-pointer transition-all flex flex-col items-center justify-center text-slate-400">
+                                <i data-lucide="plus-circle" class="w-8 h-8 mb-2"></i>
+                                <span class="text-sm font-medium">新建测试套件</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- 部署模态框 -->
+    <div id="deploy-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center">
+        <div class="bg-white rounded-xl w-full max-w-lg mx-4 p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-slate-800">部署: order-service</h3>
+                <button onclick="closeModal('deploy-modal')" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">目标环境</label>
+                    <select class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                        <option>测试环境 (test)</option>
+                        <option>生产环境 (prod) - 需要审批</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">版本</label>
+                    <select class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                        <option>v2.3.1 (最新)</option>
+                        <option>v2.3.0</option>
+                        <option>v2.2.5</option>
+                    </select>
+                </div>
+
+                <div class="bg-slate-50 rounded-lg p-4 text-sm">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i data-lucide="info" class="w-4 h-4 text-slate-500"></i>
+                        <span class="font-medium text-slate-700">部署预览</span>
+                    </div>
+                    <ul class="space-y-1 text-slate-600 text-xs">
+                        <li>• 目标主机: prod-01, prod-02 (2台)</li>
+                        <li>• 部署策略: Rolling (滚动更新)</li>
+                        <li>• 预计耗时: 3-5分钟</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="mt-6 flex gap-3 justify-end">
+                <button onclick="closeModal('deploy-modal')" class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50">取消</button>
+                <button onclick="startDeploy()" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700">确认部署</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新建测试用例模态框 -->
+    <div id="new-test-case-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center">
+        <div class="bg-white rounded-xl w-full max-w-2xl mx-4 p-6 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-slate-800">新建测试用例</h3>
+                <button onclick="closeModal('new-test-case-modal')" class="text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">用例名称</label>
+                    <input type="text" placeholder="例如：创建订单接口测试" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">请求方法</label>
+                        <select class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                            <option>GET</option>
+                            <option>POST</option>
+                            <option>PUT</option>
+                            <option>DELETE</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">所属项目</label>
+                        <select class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                            <option>order-service</option>
+                            <option>gateway-api</option>
+                            <option>payment-service</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">请求URL</label>
+                    <input type="text" placeholder="/api/orders" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">请求头 (JSON)</label>
+                    <textarea class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono h-20" placeholder='{"Content-Type": "application/json"}'></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">请求体 (JSON)</label>
+                    <textarea class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono h-24" placeholder='{"productId": 123, "quantity": 1}'></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">断言规则</label>
+                    <div class="space-y-2">
+                        <div class="flex gap-2">
+                            <select class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                <option>状态码</option>
+                                <option>响应体</option>
+                                <option>响应头</option>
+                            </select>
+                            <select class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                                <option>等于</option>
+                                <option>包含</option>
+                                <option>大于</option>
+                            </select>
+                            <input type="text" placeholder="200" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                            <button class="p-2 text-red-600 hover:bg-red-50 rounded-lg">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <button class="text-sm text-primary-600 hover:text-primary-700 flex items-center gap-1">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            添加断言
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 flex gap-3 justify-end">
+                <button onclick="closeModal('new-test-case-modal')" class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50">取消</button>
+                <button class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700">保存用例</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 初始化图标
+        lucide.createIcons();
+
+        // 切换侧边栏
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            if (sidebar.style.marginLeft === '-16rem') {
+                sidebar.style.marginLeft = '0';
+            } else {
+                sidebar.style.marginLeft = '-16rem';
+            }
+        }
+
+        // 切换页面 - 修复：使用事件委托，阻止默认行为
+        function switchTab(tabName) {
+            // 隐藏所有页面
+            document.querySelectorAll('.page-content').forEach(page => {
+                page.classList.add('hidden');
+            });
+            
+            // 显示目标页面
+            const targetPage = document.getElementById('page-' + tabName);
+            if (targetPage) {
+                targetPage.classList.remove('hidden');
+            }
+            
+            // 更新菜单样式
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('bg-primary-50', 'text-primary-700');
+                item.classList.add('text-slate-600');
+            });
+            
+            // 设置当前激活的菜单项
+            event.currentTarget.classList.remove('text-slate-600');
+            event.currentTarget.classList.add('bg-primary-50', 'text-primary-700');
+            
+            // 重新初始化图标
+            setTimeout(() => lucide.createIcons(), 100);
+        }
+
+        // 显示模态框
+        function showModal(id) {
+            const modal = document.getElementById(id + '-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+            }
+        }
+
+        function showDeployModal(project) {
+            document.getElementById('deploy-modal').classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            if (modal) {
+                modal.classList.add('hidden');
+            }
+        }
+
+        function approveDeploy() {
+            alert('✅ 已批准发布，开始部署到生产环境');
+        }
+
+        function rejectDeploy() {
+            alert('❌ 已拒绝发布申请');
+        }
+
+        function startDeploy() {
+            closeModal('deploy-modal');
+            alert('🚀 部署任务已提交，可在流水线页面查看进度');
+        }
+
+        // Playwright录制功能
+        let isRecording = false;
+        let recordingInterval;
+        
+        function startRecording() {
+            const btn = document.getElementById('record-btn');
+            const output = document.getElementById('recording-output');
+            
+            if (!isRecording) {
+                isRecording = true;
+                btn.innerHTML = '<i data-lucide="square" class="w-4 h-4 fill-current"></i> 停止录制';
+                btn.classList.remove('bg-red-600', 'hover:bg-red-700');
+                btn.classList.add('bg-slate-700', 'hover:bg-slate-800', 'recording-pulse');
+                
+                output.innerHTML = `<div class="text-green-400">// 正在录制...</div>
+<div class="text-slate-300">const { chromium } = require('playwright');</div>
+<div class="text-slate-300">const browser = await chromium.launch();</div>
+<div class="text-slate-300">const page = await browser.newPage();</div>
+<div class="text-slate-300 mt-2">await page.goto('https://admin.company.com');</div>`;
+                
+                lucide.createIcons();
+                
+                // 模拟录制过程
+                let step = 1;
+                recordingInterval = setInterval(() => {
+                    if (step === 1) {
+                        output.innerHTML += `<div class="text-slate-300 mt-1">await page.click('[data-testid="username-input"]');</div>
+<div class="text-slate-300">await page.fill('[data-testid="username-input"]', 'admin');</div>`;
+                    } else if (step === 2) {
+                        output.innerHTML += `<div class="text-slate-300">await page.click('[data-testid="password-input"]');</div>
+<div class="text-slate-300">await page.fill('[data-testid="password-input"]', '******');</div>`;
+                    } else if (step === 3) {
+                        output.innerHTML += `<div class="text-slate-300">await page.click('[data-testid="login-button"]');</div>
+<div class="text-slate-300">await page.waitForNavigation();</div>`;
+                    }
+                    step++;
+                    output.scrollTop = output.scrollHeight;
+                }, 2000);
+                
+            } else {
+                isRecording = false;
+                clearInterval(recordingInterval);
+                btn.innerHTML = '<i data-lucide="circle" class="w-4 h-4 fill-current"></i> 开始录制';
+                btn.classList.remove('bg-slate-700', 'hover:bg-slate-800', 'recording-pulse');
+                btn.classList.add('bg-red-600', 'hover:bg-red-700');
+                
+                output.innerHTML += `<div class="text-slate-300 mt-2">await browser.close();</div>
+<div class="text-green-400 mt-2">// 录制完成！共 5 步操作</div>`;
+                
+                lucide.createIcons();
+                alert('✅ 录制完成！已保存到"登录流程录制"');
+            }
+        }
+
+        // 键盘快捷键
+        document.addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 'k') {
+                e.preventDefault();
+                document.querySelector('input[type="text"]').focus();
+            }
+        });
+
+        // 防止所有nav-item的点击默认行为
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', function(e) {
+                e.preventDefault();
+            });
+        });
+    </script>
+</body>
+</html>

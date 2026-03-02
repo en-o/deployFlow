@@ -1,0 +1,55 @@
+import type { Project } from '@/types';
+
+export const mockProjects: Project[] = [
+  {
+    id: '1',
+    name: '电商平台',
+    description: '包含订单、支付、商品等完整电商服务链',
+    techStack: ['Java', 'Vue3', 'MySQL', 'Redis'],
+    status: 'running',
+    version: 'v2.3.1',
+    hosts: ['prod-01', 'prod-02', 'web-01'],
+    lastDeploy: '2小时前',
+    repositories: [
+      { id: 'r1', projectId: '1', name: 'order-api', gitUrl: 'git@github.com:company/order-api.git', type: 'backend', branch: 'main', dockerfile: 'Dockerfile', outputPath: 'target/order-api.jar' },
+      { id: 'r2', projectId: '1', name: 'payment-api', gitUrl: 'git@github.com:company/payment-api.git', type: 'backend', branch: 'main', dockerfile: 'Dockerfile', outputPath: 'target/payment-api.jar' },
+      { id: 'r3', projectId: '1', name: 'product-api', gitUrl: 'git@github.com:company/product-api.git', type: 'backend', branch: 'main', dockerfile: 'Dockerfile', outputPath: 'target/product-api.jar' },
+      { id: 'r4', projectId: '1', name: 'admin-web', gitUrl: 'git@github.com:company/admin-web.git', type: 'frontend', branch: 'main', buildScript: 'npm run build', outputPath: 'dist' },
+      { id: 'r5', projectId: '1', name: 'mall-web', gitUrl: 'git@github.com:company/mall-web.git', type: 'frontend', branch: 'main', buildScript: 'npm run build', outputPath: 'dist' },
+      { id: 'r6', projectId: '1', name: 'nginx-config', gitUrl: 'git@github.com:company/nginx-config.git', type: 'config', branch: 'main' },
+    ],
+    requiredEnvironments: ['MySQL', 'Redis', 'RabbitMQ'],
+  },
+  {
+    id: '2',
+    name: '用户中心',
+    description: '统一用户认证与权限管理服务',
+    techStack: ['Go', 'gRPC', 'PostgreSQL', 'Redis'],
+    status: 'running',
+    version: 'v1.5.0',
+    hosts: ['prod-03'],
+    lastDeploy: '1天前',
+    repositories: [
+      { id: 'r7', projectId: '2', name: 'user-service', gitUrl: 'git@github.com:company/user-service.git', type: 'backend', branch: 'main', dockerfile: 'Dockerfile', outputPath: 'bin/user-service' },
+      { id: 'r8', projectId: '2', name: 'auth-service', gitUrl: 'git@github.com:company/auth-service.git', type: 'backend', branch: 'main', dockerfile: 'Dockerfile', outputPath: 'bin/auth-service' },
+      { id: 'r9', projectId: '2', name: 'sso-web', gitUrl: 'git@github.com:company/sso-web.git', type: 'frontend', branch: 'main', buildScript: 'npm run build', outputPath: 'dist' },
+    ],
+    requiredEnvironments: ['PostgreSQL', 'Redis'],
+  },
+  {
+    id: '3',
+    name: '数据分析平台',
+    description: '大数据分析与报表系统',
+    techStack: ['Python', 'Vue3', 'ClickHouse', 'Kafka'],
+    status: 'pending',
+    version: 'v1.0.0-beta',
+    hosts: ['bigdata-01'],
+    lastDeploy: '3小时前',
+    repositories: [
+      { id: 'r10', projectId: '3', name: 'data-collector', gitUrl: 'git@github.com:company/data-collector.git', type: 'backend', branch: 'develop', dockerfile: 'Dockerfile' },
+      { id: 'r11', projectId: '3', name: 'data-analyzer', gitUrl: 'git@github.com:company/data-analyzer.git', type: 'backend', branch: 'develop', dockerfile: 'Dockerfile' },
+      { id: 'r12', projectId: '3', name: 'report-web', gitUrl: 'git@github.com:company/report-web.git', type: 'frontend', branch: 'develop', buildScript: 'npm run build', outputPath: 'dist' },
+    ],
+    requiredEnvironments: ['ClickHouse', 'Kafka', 'Redis'],
+  },
+];
