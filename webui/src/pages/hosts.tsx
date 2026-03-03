@@ -4,6 +4,16 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
 import {
   Plus,
   Search,
@@ -15,26 +25,51 @@ import {
   Cpu,
   HardDrive,
   Filter,
-  Database,
+  Package,
+  GitBranch,
+  Globe,
+  Code,
+  Coffee,
+  CheckCircle2,
 } from 'lucide-react';
 import { hostApi } from '@/api/hosts';
-import type { Host } from '@/types';
+import { appStoreApi } from '@/api/appstore';
+import type { Host, HostToolConfig, InstalledApp } from '@/types';
 
-const appColors: Record<string, string> = {
-  MySQL: 'bg-blue-100 text-blue-700',
-  Redis: 'bg-red-100 text-red-700',
-  PostgreSQL: 'bg-indigo-100 text-indigo-700',
-  RabbitMQ: 'bg-orange-100 text-orange-700',
-  Kafka: 'bg-slate-100 text-slate-700',
-  Elasticsearch: 'bg-yellow-100 text-yellow-700',
-  Nginx: 'bg-green-100 text-green-700',
-};
+type ToolKey = keyof HostToolConfig;
+
+const toolMeta: { key: ToolKey; label: string; icon: React.ElementType }[] = [
+  { key: 'docker', label: 'Docker', icon: Package },
+  { key: 'maven', label: 'Maven', icon: Coffee },
+  { key: 'git', label: 'Git', icon: GitBranch },
+  { key: 'node', label: 'Node.js', icon: Globe },
+  { key: 'java', label: 'Java', icon: Code },
+  { key: 'python', label: 'Python', icon: Code },
+  { key: 'nginx', label: 'Nginx', icon: Server },
+];
+
+function defaultToolConfig(): HostToolConfig {
+  return {
+    docker: { installed: false, version: '' },
+    maven: { installed: false, version: '' },
+    git: { installed: false, version: '' },
+    node: { installed: false, version: '' },
+    java: { installed: false, version: '' },
+    python: { installed: false, version: '' },
+    nginx: { installed: false, version: '' },
+  };
+}
 
 export function HostsPage() {
   const [hosts, setHosts] = useState<Host[]>([]);
+  const [installedApps, setInstalledApps] = useState<InstalledApp[]>([]);
+  const [toolDialogOpen, setToolDialogOpen] = useState(false);
+  const [editingHost, setEditingHost] = useState<Host | null>(null);
+  const [editToolConfig, setEditToolConfig] = useState<HostToolConfig>(defaultToolConfig());
 
   useEffect(() => {
     hostApi.list().then(setHosts);
+    appStoreApi.listInstalled().then(setInstalledApps);
   }, []);
 
   const stats = {
@@ -43,6 +78,37 @@ export function HostsPage() {
     offline: hosts.filter((h) => h.status === 'offline').length,
     linux: hosts.filter((h) => h.osType === 'Linux').length,
     windows: hosts.filter((h) => h.osType === 'Windows').length,
+  };
+
+  const openToolDialog = (host: Host) => {
+    setEditingHost(host);
+    setEditToolConfig(JSON.parse(JSON.stringify(host.toolConfig || defaultToolConfig())));
+    setToolDialogOpen(true);
+  };
+
+  const toggleToolInstalled = (key: ToolKey) => {
+    setEditToolConfig((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], installed: !prev[key].installed },
+    }));
+  };
+
+  const updateToolVersion = (key: ToolKey, version: string) => {
+    setEditToolConfig((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], version },
+    }));
+  };
+
+  const handleSaveTools = () => {
+    if (!editingHost) return;
+    hostApi.updateTools(editingHost.id, editToolConfig).then(() => {
+      setHosts(hosts.map((h) =>
+        h.id === editingHost.id ? { ...h, toolConfig: editToolConfig } : h
+      ));
+      setToolDialogOpen(false);
+      setEditingHost(null);
+    });
   };
 
   return (
@@ -97,16 +163,33 @@ export function HostsPage() {
                 <div className="bg-slate-50 rounded-lg p-3"><div className="text-xs text-slate-500 mb-1">Agent版本</div><div className="font-medium text-slate-700 text-sm">{host.agentVersion}</div></div>
               </div>
 
-              {host.installedApps.length > 0 && (
-                <div className="mb-4">
-                  <div className="text-xs text-slate-500 mb-2">已安装应用</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {host.installedApps.map((app) => (
-                      <Badge key={app} className={`text-xs ${appColors[app] || 'bg-slate-100 text-slate-700'}`}><Database className="w-3 h-3 mr-1" />{app}</Badge>
-                    ))}
+              {(() => {
+                const hostApps = installedApps.filter((app) => app.hostIds.includes(host.id));
+                return hostApps.length > 0 ? (
+                  <div className="mb-4">
+                    <div className="text-xs text-slate-500 mb-2">已安装应用 ({hostApps.length})</div>
+                    <div className="space-y-2">
+                      {hostApps.map((app) => (
+                        <div key={app.id} className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100">
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${app.status === 'running' ? 'bg-green-500' : app.status === 'stopped' ? 'bg-red-500' : 'bg-yellow-500'}`} />
+                          <span className="text-sm font-medium text-slate-700">{app.name}</span>
+                          <Badge variant="outline" className="text-xs">{app.version}</Badge>
+                          {app.ports.map((p) => (
+                            <Badge key={p.host} variant="outline" className="text-xs font-mono bg-slate-50">{p.host}:{p.container}</Badge>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                    <a href="/appstore" className="text-xs text-blue-600 hover:text-blue-800 mt-2 inline-block">+ 安装更多应用</a>
                   </div>
-                </div>
-              )}
+                ) : (
+                  <div className="mb-4">
+                    <div className="text-xs text-slate-500 mb-2">已安装应用</div>
+                    <div className="text-sm text-slate-400 mb-1">暂无已安装应用</div>
+                    <a href="/appstore" className="text-xs text-blue-600 hover:text-blue-800">去应用商店安装</a>
+                  </div>
+                );
+              })()}
 
               {host.status === 'online' && (
                 <div className="space-y-3 mb-4">
@@ -136,12 +219,68 @@ export function HostsPage() {
               <div className="flex gap-2 pt-4 border-t border-slate-100">
                 <Button variant="outline" size="sm" className="flex-1" disabled={host.status === 'offline'}><Terminal className="w-4 h-4 mr-1" />终端</Button>
                 <Button variant="outline" size="sm" className="flex-1" disabled={host.status === 'offline'}><FileText className="w-4 h-4 mr-1" />日志</Button>
-                <Button variant="outline" size="sm" className="flex-1"><Settings className="w-4 h-4 mr-1" />配置</Button>
+                <Button variant="outline" size="sm" className="flex-1" onClick={() => openToolDialog(host)}><Settings className="w-4 h-4 mr-1" />配置</Button>
               </div>
             </CardContent>
           </Card>
         ))}
       </div>
+
+      {/* Tool Configuration Dialog */}
+      <Dialog open={toolDialogOpen} onOpenChange={setToolDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Settings className="w-5 h-5" />
+              基础工具配置
+            </DialogTitle>
+            <DialogDescription>
+              {editingHost && `配置主机 ${editingHost.name} (${editingHost.ip}) 的基础工具`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            {toolMeta.map(({ key, label, icon: ToolIcon }) => {
+              const tool = editToolConfig[key];
+              return (
+                <div
+                  key={key}
+                  className={`flex items-center gap-3 p-3 rounded-lg border transition-colors ${
+                    tool.installed ? 'border-blue-200 bg-blue-50/50' : 'border-slate-200 bg-slate-50/50'
+                  }`}
+                >
+                  <Checkbox
+                    checked={tool.installed}
+                    onCheckedChange={() => toggleToolInstalled(key)}
+                  />
+                  <div className={`w-8 h-8 rounded-md flex items-center justify-center ${
+                    tool.installed ? 'bg-blue-100 text-blue-600' : 'bg-slate-100 text-slate-400'
+                  }`}>
+                    <ToolIcon className="w-4 h-4" />
+                  </div>
+                  <Label className={`flex-1 text-sm font-medium cursor-pointer ${
+                    tool.installed ? 'text-slate-800' : 'text-slate-400'
+                  }`}>
+                    {label}
+                  </Label>
+                  <Input
+                    placeholder="版本号"
+                    value={tool.version}
+                    onChange={(e) => updateToolVersion(key, e.target.value)}
+                    disabled={!tool.installed}
+                    className={`w-32 text-sm ${!tool.installed ? 'opacity-50' : ''}`}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setToolDialogOpen(false)}>取消</Button>
+            <Button className="bg-blue-600 hover:bg-blue-700" onClick={handleSaveTools}>
+              <CheckCircle2 className="w-4 h-4 mr-1" />保存配置
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

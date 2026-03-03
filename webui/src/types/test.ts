@@ -7,6 +7,9 @@ export interface TestCase {
   status: 'pass' | 'fail' | 'running' | 'pending';
   duration?: string;
   lastRun?: string;
+  source: 'apifox' | 'manual';
+  apifoxId?: string;
+  apifoxCollectionId?: string;
 }
 
 export interface TestSuite {
@@ -16,6 +19,8 @@ export interface TestSuite {
   count: number;
   status: 'pass' | 'fail' | 'running' | 'pending';
   lastRun: string;
+  source: 'apifox' | 'manual';
+  apifoxSuiteId?: string;
 }
 
 export interface TestRecording {
@@ -24,4 +29,12 @@ export interface TestRecording {
   projectId: string;
   steps: number;
   date: string;
+}
+
+export interface ApifoxConfig {
+  projectId: string;
+  apiToken: string;
+  syncEnabled: boolean;
+  lastSyncAt?: string;
+  syncInterval?: number;
 }

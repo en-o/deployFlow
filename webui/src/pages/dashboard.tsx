@@ -14,7 +14,6 @@ import {
   CheckCircle2,
   Filter,
   Layers,
-  Database,
   Server,
 } from 'lucide-react';
 import { projectApi } from '@/api/projects';
@@ -228,21 +227,12 @@ export function Dashboard() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 mb-4">
-                  <Database className="w-4 h-4 text-slate-400" />
-                  <div className="flex flex-wrap gap-1">
-                    {project.requiredEnvironments.map((env) => (
-                      <Badge key={env} variant="secondary" className="text-xs">{env}</Badge>
-                    ))}
-                  </div>
-                </div>
-
                 <div className="flex items-center justify-between pt-4 border-t border-slate-100">
                   <div className="flex items-center gap-4">
                     <div className="flex -space-x-2">
                       {project.hosts.map((host) => (
-                        <div key={host} className="w-7 h-7 bg-slate-100 border-2 border-white rounded-full flex items-center justify-center text-xs font-medium text-slate-600" title={host}>
-                          {host.slice(0, 2).toUpperCase()}
+                        <div key={host.hostId} className="w-7 h-7 bg-slate-100 border-2 border-white rounded-full flex items-center justify-center text-xs font-medium text-slate-600" title={host.hostId}>
+                          {host.role.slice(0, 2).toUpperCase()}
                         </div>
                       ))}
                     </div>

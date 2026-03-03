@@ -15,7 +15,6 @@ import {
   Play,
   MoreVertical,
   Box,
-  Database,
 } from 'lucide-react';
 import { PipelineTab } from '@/pages/tabs/pipeline-tab';
 import { RepositoriesTab } from '@/pages/tabs/repositories-tab';
@@ -24,7 +23,6 @@ import { EnvVarsTab } from '@/pages/tabs/env-vars-tab';
 import { TestsTab } from '@/pages/tabs/tests-tab';
 import { NginxTab } from '@/pages/tabs/nginx-tab';
 import { SettingsTab } from '@/pages/tabs/settings-tab';
-import { EnvironmentsTab } from '@/pages/tabs/environments-tab';
 import { projectApi } from '@/api/projects';
 import type { Project } from '@/types';
 
@@ -33,7 +31,6 @@ const tabs = [
   { id: 'repositories', label: '代码仓库', icon: Box },
   { id: 'hosts', label: '主机管理', icon: Server },
   { id: 'env', label: '环境变量', icon: Key },
-  { id: 'environments', label: '依赖环境', icon: Database },
   { id: 'tests', label: '测试中心', icon: TestTube },
   { id: 'nginx', label: 'Nginx配置', icon: Globe },
   { id: 'settings', label: '项目设置', icon: Settings },
@@ -76,7 +73,6 @@ export function ProjectLayout() {
       case 'repositories': return <RepositoriesTab project={project} />;
       case 'hosts': return <HostsTab project={project} />;
       case 'env': return <EnvVarsTab project={project} />;
-      case 'environments': return <EnvironmentsTab project={project} />;
       case 'tests': return <TestsTab project={project} />;
       case 'nginx': return <NginxTab project={project} />;
       case 'settings': return <SettingsTab project={project} />;

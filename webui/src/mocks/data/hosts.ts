@@ -16,6 +16,15 @@ export const mockHosts: Host[] = [
     memoryTotal: '16GB',
     containers: 4,
     installedApps: ['MySQL', 'Redis'],
+    toolConfig: {
+      docker: { installed: true, version: '24.0.7' },
+      maven: { installed: true, version: '3.9.6' },
+      git: { installed: true, version: '2.43.0' },
+      node: { installed: false, version: '' },
+      java: { installed: true, version: '17.0.9', javaHome: '/usr/lib/jvm/java-17-openjdk' },
+      python: { installed: true, version: '3.11.6' },
+      nginx: { installed: false, version: '' },
+    },
   },
   {
     id: '2',
@@ -32,6 +41,15 @@ export const mockHosts: Host[] = [
     memoryTotal: '16GB',
     containers: 3,
     installedApps: ['RabbitMQ', 'Redis'],
+    toolConfig: {
+      docker: { installed: true, version: '24.0.5' },
+      maven: { installed: true, version: '3.9.6' },
+      git: { installed: true, version: '2.40.1' },
+      node: { installed: false, version: '' },
+      java: { installed: true, version: '17.0.9', javaHome: '/usr/lib/jvm/java-17-openjdk' },
+      python: { installed: false, version: '' },
+      nginx: { installed: false, version: '' },
+    },
   },
   {
     id: '3',
@@ -48,6 +66,15 @@ export const mockHosts: Host[] = [
     memoryTotal: '16GB',
     containers: 0,
     installedApps: [],
+    toolConfig: {
+      docker: { installed: true, version: '24.0.7' },
+      maven: { installed: false, version: '' },
+      git: { installed: true, version: '2.34.1' },
+      node: { installed: false, version: '' },
+      java: { installed: false, version: '' },
+      python: { installed: false, version: '' },
+      nginx: { installed: false, version: '' },
+    },
   },
   {
     id: '4',
@@ -64,6 +91,15 @@ export const mockHosts: Host[] = [
     memoryTotal: '32GB',
     containers: 0,
     installedApps: ['Nginx'],
+    toolConfig: {
+      docker: { installed: false, version: '' },
+      maven: { installed: false, version: '' },
+      git: { installed: true, version: '2.43.0' },
+      node: { installed: true, version: '20.10.0', npmRegistry: 'https://registry.npmmirror.com' },
+      java: { installed: false, version: '' },
+      python: { installed: false, version: '' },
+      nginx: { installed: true, version: '1.24.0' },
+    },
   },
   {
     id: '5',
@@ -80,5 +116,14 @@ export const mockHosts: Host[] = [
     memoryTotal: '8GB',
     containers: 2,
     installedApps: ['MySQL', 'Redis'],
+    toolConfig: {
+      docker: { installed: true, version: '24.0.7' },
+      maven: { installed: true, version: '3.9.6' },
+      git: { installed: true, version: '2.43.0' },
+      node: { installed: true, version: '20.10.0', npmRegistry: 'https://registry.npmmirror.com' },
+      java: { installed: true, version: '17.0.9', javaHome: '/usr/lib/jvm/java-17-openjdk' },
+      python: { installed: true, version: '3.11.6' },
+      nginx: { installed: false, version: '' },
+    },
   },
 ];

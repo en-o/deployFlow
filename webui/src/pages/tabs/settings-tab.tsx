@@ -8,7 +8,7 @@ import { Separator } from '@/components/ui/separator';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { AlertTriangle, Trash2, Save, GitBranch, Bell, Shield } from 'lucide-react';
+import { AlertTriangle, Trash2, Save, GitBranch, Bell } from 'lucide-react';
 import type { Project } from '@/types';
 
 interface SettingsTabProps {
@@ -16,9 +16,7 @@ interface SettingsTabProps {
 }
 
 export function SettingsTab({ project }: SettingsTabProps) {
-  const [autoDeploy, setAutoDeploy] = useState(false);
   const [notifyOnFail, setNotifyOnFail] = useState(true);
-  const [requireApproval, setRequireApproval] = useState(true);
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -30,20 +28,6 @@ export function SettingsTab({ project }: SettingsTabProps) {
             <div className="space-y-2"><Label htmlFor="tech">技术栈</Label><Input id="tech" defaultValue={project.techStack.join(', ')} /></div>
           </div>
           <div className="space-y-2"><Label htmlFor="description">项目描述</Label><Input id="description" defaultValue={project.description} /></div>
-        </CardContent>
-      </Card>
-
-      <Card className="border-slate-200">
-        <CardHeader><CardTitle className="text-lg flex items-center gap-2"><Shield className="w-5 h-5 text-slate-500" />部署配置</CardTitle></CardHeader>
-        <CardContent className="space-y-6">
-          <div className="flex items-center justify-between"><div><div className="font-medium text-slate-800">自动部署</div><div className="text-sm text-slate-500">代码推送到主分支时自动触发部署</div></div><Switch checked={autoDeploy} onCheckedChange={setAutoDeploy} /></div>
-          <Separator />
-          <div className="flex items-center justify-between"><div><div className="font-medium text-slate-800">生产环境审批</div><div className="text-sm text-slate-500">部署到生产环境需要人工审批</div></div><Switch checked={requireApproval} onCheckedChange={setRequireApproval} /></div>
-          <Separator />
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2"><Label>部署策略</Label><Select defaultValue="rolling"><SelectTrigger><SelectValue placeholder="选择部署策略" /></SelectTrigger><SelectContent><SelectItem value="rolling">滚动更新</SelectItem><SelectItem value="bluegreen">蓝绿部署</SelectItem><SelectItem value="canary">金丝雀发布</SelectItem><SelectItem value="recreate">重建</SelectItem></SelectContent></Select></div>
-            <div className="space-y-2"><Label>健康检查超时(秒)</Label><Input type="number" defaultValue="60" /></div>
-          </div>
         </CardContent>
       </Card>
 

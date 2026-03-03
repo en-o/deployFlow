@@ -8,4 +8,6 @@ export interface EnvVariable {
   envType: 'all' | 'test' | 'prod';
   description?: string;
   updatedAt: string;
+  inheritedFrom?: string;
+  isOverridden?: boolean;
 }

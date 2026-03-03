@@ -1,5 +1,5 @@
 import { client } from './client';
-import type { Host, HostStats } from '@/types';
+import type { Host, HostStats, HostToolConfig } from '@/types';
 
 export const hostApi = {
   list(): Promise<Host[]> {
@@ -19,5 +19,8 @@ export const hostApi = {
   },
   stats(): Promise<HostStats> {
     return client.get('/hosts/stats');
+  },
+  updateTools(id: string, config: HostToolConfig): Promise<Host> {
+    return client.put(`/hosts/${id}/tools`, config);
   },
 };

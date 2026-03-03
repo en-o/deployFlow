@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { mockHosts } from '../data/hosts';
+import type { HostToolConfig } from '@/types';
 
 export const hostHandlers = [
   http.get('/api/hosts', () => {
@@ -33,6 +34,14 @@ export const hostHandlers = [
     const host = mockHosts.find((h) => h.id === params.id);
     if (!host) return new HttpResponse(null, { status: 404 });
     return HttpResponse.json({ ...host, ...body });
+  }),
+
+  http.put('/api/hosts/:id/tools', async ({ params, request }) => {
+    const body = await request.json() as HostToolConfig;
+    const host = mockHosts.find((h) => h.id === params.id);
+    if (!host) return new HttpResponse(null, { status: 404 });
+    host.toolConfig = body;
+    return HttpResponse.json({ ...host, toolConfig: body });
   }),
 
   http.delete('/api/hosts/:id', () => {

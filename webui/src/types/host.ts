@@ -1,3 +1,13 @@
+export interface HostToolConfig {
+  docker: { installed: boolean; version: string };
+  maven: { installed: boolean; version: string };
+  git: { installed: boolean; version: string };
+  node: { installed: boolean; version: string; npmRegistry?: string };
+  java: { installed: boolean; version: string; javaHome?: string };
+  python: { installed: boolean; version: string };
+  nginx: { installed: boolean; version: string };
+}
+
 export interface Host {
   id: string;
   name: string;
@@ -13,6 +23,7 @@ export interface Host {
   memoryTotal: string;
   containers: number;
   installedApps: string[];
+  toolConfig: HostToolConfig;
 }
 
 export interface HostStats {

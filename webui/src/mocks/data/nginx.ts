@@ -3,9 +3,10 @@ import type { NginxConfig } from '@/types';
 export const mockNginxConfigs: NginxConfig[] = [
   {
     id: '1',
+    projectId: '1',
     domain: 'api.company.com',
     type: 'upstream',
-    hosts: ['prod-01', 'prod-02'],
+    nginxHostId: '4',
     status: 'active',
     config: `# 自动生成的负载均衡配置
 upstream order-service {
@@ -25,12 +26,17 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
     }
 }`,
+    upstreamServices: [
+      { name: 'order-service', path: '/api/orders', hosts: ['192.168.1.101:8080', '192.168.1.102:8080'] },
+    ],
+    lastPushedAt: '2024-01-10 14:00',
   },
   {
     id: '2',
+    projectId: '1',
     domain: 'admin.company.com',
     type: 'standalone',
-    hosts: ['web-01'],
+    nginxHostId: '4',
     status: 'pending',
     config: `server {
     listen 80;
@@ -42,12 +48,17 @@ server {
         try_files $uri $uri/ /index.html;
     }
 }`,
+    repositoryId: 'r4',
+    repositoryName: 'admin-web',
+    deployPath: '/var/www/admin',
+    isFirstDeploy: false,
   },
   {
     id: '3',
+    projectId: '1',
     domain: 'mall.company.com',
     type: 'standalone',
-    hosts: ['web-01'],
+    nginxHostId: '4',
     status: 'active',
     config: `server {
     listen 80;
@@ -55,5 +66,10 @@ server {
     root /var/www/mall;
     index index.html;
 }`,
+    repositoryId: 'r5',
+    repositoryName: 'mall-web',
+    deployPath: '/var/www/mall',
+    isFirstDeploy: true,
+    lastPushedAt: '2024-01-09 12:00',
   },
 ];
